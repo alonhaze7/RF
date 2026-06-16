@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reach & Frequency Analysis Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-2.26.0.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #333;
+            font-size: 0.9em;
+        }
+
+        input[type="number"], select {
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        input[type="number"]:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            grid-column: 1 / -1;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .metric-label {
+            font-size: 0.85em;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .metric-value {
+            font-size: 2em;
+            font-weight: bold;
+        }
+
+        .metric-unit {
+            font-size: 0.7em;
+            opacity: 0.8;
+        }
+
+        h2 {
+            margin-bottom: 15px;
+            color: #333;
+            font-size: 1.3em;
+        }
+
+        .chart {
+            min-height: 400px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Reach & Frequency Analysis Dashboard</h1>
+
+        <div class="panel full-width">
+            <h2>Campaign Parameters</h2>
+            <div class="controls">
+                <div class="control-group">
+                    <label for="targetAudience">Target Audience Size</label>
+                    <input type="number" id="targetAudience" value="1000000" min="1000" step="1000">
+                </div>
+                <div class="control-group">
+                    <label for="impressions">Total Impressions</label>
+                    <input type="number" id="impressions" value="5000000" min="1000" step="1000">
+                </div>
+                <div class="control-group">
+                    <label for="budget">Budget ($)</label>
+                    <input type="number" id="budget" value="50000" min="100" step="100">
+                </div>
+                <div class="control-group">
+                    <label for="cpm">CPM ($)</label>
+                    <input type="number" id="cpm" value="10" min="0.1" step="0.1">
+                </div>
+                <div class="control-group">
+                    <label for="distribution">Frequency Distribution</label>
+                    <select id="distribution">
+                        <option value="beta">Beta (Realistic)</option>
+                        <option value="normal">Normal</option>
+                        <option value="exponential">Exponential</option>
+                        <option value="uniform">Uniform</option>
+                    </select>
+                </div>
+                <button onclick="updateAnalysis()">📈 Update Analysis</button>
+            </div>
+
+            <div class="metrics" id="metrics"></div>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="panel">
+                <h2>Reach Curve</h2>
+                <div id="reachCurve" class="chart"></div>
+            </div>
+
+            <div class="panel">
+                <h2>Frequency Distribution</h2>
+                <div id="frequencyDist" class="chart"></div>
+            </div>
+
+            <div class="panel">
+                <h2>Effective Reach Analysis</h2>
+                <div id="effectiveReach" class="chart"></div>
+            </div>
+
+            <div class="panel">
+                <h2>Cost Efficiency</h2>
+                <div id="costEfficiency" class="chart"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Reach and Frequency calculation functions
+        function calculateReachAndFrequency(targetAudience, impressions, distribution) {
+            const avgFrequency = impressions / targetAudience;
+
+            // Generate frequency distribution based on selected model
+            let frequencies = [];
+            let reach = 0;
+
+            switch(distribution) {
+                case 'beta':
+                    frequencies = generateBetaDistribution(targetAudience, avgFrequency);
+                    break;
+                case 'normal':
+                    frequencies = generateNormalDistribution(targetAudience, avgFrequency);
+                    break;
+                case 'exponential':
+                    frequencies = generateExponentialDistribution(targetAudience, avgFrequency);
+                    break;
+                case 'uniform':
+                    frequencies = generateUniformDistribution(targetAudience, avgFrequency);
+                    break;
+            }
+
+            // Calculate reach (people exposed at least once)
+            reach = frequencies.filter(f => f > 0).length;
+            const reachPercent = (reach / targetAudience) * 100;
+
+            return {
+                reach: reach,
+                reachPercent: reachPercent,
+                avgFrequency: avgFrequency,
+                frequencies: frequencies
+            };
+        }
+
+        function generateBetaDistribution(audience, avgFreq) {
+            // Beta distribution parameters for realistic media exposure
+            const alpha = 2;
+            const beta = 5;
+            const frequencies = [];
+
+            for (let i = 0; i < audience; i++) {
+                const u1 = Math.random();
+                const u2 = Math.random();
+
+                // Beta distribution using acceptance-rejection
+                let x = Math.pow(u1, 1/alpha);
+                let y = Math.pow(u2, 1/beta);
+                let freq = Math.floor((x / (x + y)) * avgFreq * 3);
+
+                frequencies.push(freq);
+            }
+
+            return frequencies;
+        }
+
+        function generateNormalDistribution(audience, avgFreq) {
+            const frequencies = [];
+            const stdDev = avgFreq / 2;
+
+            for (let i = 0; i < audience; i++) {
+                // Box-Muller transform for normal distribution
+                const u1 = Math.random();
+                const u2 = Math.random();
+                const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+                const freq = Math.max(0, Math.floor(avgFreq + z * stdDev));
+
+                frequencies.push(freq);
+            }
+
+            return frequencies;
+        }
+
+        function generateExponentialDistribution(audience, avgFreq) {
+            const frequencies = [];
+            const lambda = 1 / avgFreq;
+
+            for (let i = 0; i < audience; i++) {
+                const u = Math.random();
+                const freq = Math.floor(-Math.log(1 - u) / lambda);
+
+                frequencies.push(freq);
+            }
+
+            return frequencies;
+        }
+
+        function generateUniformDistribution(audience, avgFreq) {
+            const frequencies = [];
+            const maxFreq = avgFreq * 2;
+
+            for (let i = 0; i < audience; i++) {
+                const freq = Math.floor(Math.random() * maxFreq);
+                frequencies.push(freq);
+            }
+
+            return frequencies;
+        }
+
+        function calculateEffectiveReach(frequencies, minFreq) {
+            return frequencies.filter(f => f >= minFreq).length;
+        }
+
+        function updateMetrics(data, budget, cpm) {
+            const targetAudience = parseInt(document.getElementById('targetAudience').value);
+            const impressions = parseInt(document.getElementById('impressions').value);
+
+            const cpp = budget / data.reachPercent;
+            const cpr = budget / data.reach;
+            const effectiveReach3Plus = calculateEffectiveReach(data.frequencies, 3);
+            const effectiveReachPercent = (effectiveReach3Plus / targetAudience) * 100;
+
+            const metricsHTML = `
+                <div class="metric-card">
+                    <div class="metric-label">Reach</div>
+                    <div class="metric-value">${data.reachPercent.toFixed(1)}<span class="metric-unit">%</span></div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Avg Frequency</div>
+                    <div class="metric-value">${data.avgFrequency.toFixed(2)}<span class="metric-unit">x</span></div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Total Reach</div>
+                    <div class="metric-value">${(data.reach / 1000000).toFixed(2)}<span class="metric-unit">M</span></div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Effective Reach (3+)</div>
+                    <div class="metric-value">${effectiveReachPercent.toFixed(1)}<span class="metric-unit">%</span></div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">CPM</div>
+                    <div class="metric-value">$${cpm.toFixed(2)}</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Cost Per Point (CPP)</div>
+                    <div class="metric-value">$${cpp.toFixed(2)}</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Cost Per Reach</div>
+                    <div class="metric-value">$${cpr.toFixed(4)}</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">GRPs</div>
+                    <div class="metric-value">${(data.reachPercent * data.avgFrequency).toFixed(0)}</div>
+                </div>
+            `;
+
+            document.getElementById('metrics').innerHTML = metricsHTML;
+        }
+
+        function plotReachCurve(targetAudience, impressions) {
+            const impressionLevels = [];
+            const reachLevels = [];
+
+            for (let i = 0; i <= impressions; i += impressions / 50) {
+                impressionLevels.push(i);
+                // Logarithmic reach curve model
+                const reach = targetAudience * (1 - Math.exp(-2.5 * i / impressions));
+                reachLevels.push((reach / targetAudience) * 100);
+            }
+
+            const trace = {
+                x: impressionLevels,
+                y: reachLevels,
+                type: 'scatter',
+                mode: 'lines',
+                line: {
+                    color: '#667eea',
+                    width: 3
+                },
+                fill: 'tozeroy',
+                fillcolor: 'rgba(102, 126, 234, 0.2)'
+            };
+
+            const layout = {
+                xaxis: { title: 'Total Impressions', gridcolor: '#e0e0e0' },
+                yaxis: { title: 'Reach (%)', gridcolor: '#e0e0e0', range: [0, 100] },
+                margin: { t: 20, r: 20, b: 40, l: 50 },
+                plot_bgcolor: '#f9f9f9',
+                paper_bgcolor: 'white'
+            };
+
+            Plotly.newPlot('reachCurve', [trace], layout, {responsive: true});
+        }
+
+        function plotFrequencyDistribution(frequencies) {
+            const freqCounts = {};
+            frequencies.forEach(f => {
+                freqCounts[f] = (freqCounts[f] || 0) + 1;
+            });
+
+            const freqKeys = Object.keys(freqCounts).map(Number).sort((a, b) => a - b);
+            const freqValues = freqKeys.map(k => freqCounts[k]);
+
+            const trace = {
+                x: freqKeys,
+                y: freqValues,
+                type: 'bar',
+                marker: {
+                    color: '#764ba2',
+                    line: {
+                        color: '#667eea',
+                        width: 1
+                    }
+                }
+            };
+
+            const layout = {
+                xaxis: { title: 'Frequency (exposures)', gridcolor: '#e0e0e0' },
+                yaxis: { title: 'Number of People', gridcolor: '#e0e0e0' },
+                margin: { t: 20, r: 20, b: 40, l: 50 },
+                plot_bgcolor: '#f9f9f9',
+                paper_bgcolor: 'white'
+            };
+
+            Plotly.newPlot('frequencyDist', [trace], layout, {responsive: true});
+        }
+
+        function plotEffectiveReach(frequencies, targetAudience) {
+            const minFrequencies = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+            const effectiveReaches = minFrequencies.map(minFreq => {
+                const reach = calculateEffectiveReach(frequencies, minFreq);
+                return (reach / targetAudience) * 100;
+            });
+
+            const trace = {
+                x: minFrequencies,
+                y: effectiveReaches,
+                type: 'scatter',
+                mode: 'lines+markers',
+                line: {
+                    color: '#667eea',
+                    width: 3
+                },
+                marker: {
+                    size: 8,
+                    color: '#764ba2'
+                }
+            };
+
+            const layout = {
+                xaxis: { title: 'Minimum Frequency', gridcolor: '#e0e0e0' },
+                yaxis: { title: 'Effective Reach (%)', gridcolor: '#e0e0e0', range: [0, 100] },
+                margin: { t: 20, r: 20, b: 40, l: 50 },
+                plot_bgcolor: '#f9f9f9',
+                paper_bgcolor: 'white'
+            };
+
+            Plotly.newPlot('effectiveReach', [trace], layout, {responsive: true});
+        }
+
+        function plotCostEfficiency(budget, targetAudience, impressions) {
+            const budgetLevels = [];
+            const cpmValues = [];
+            const reachValues = [];
+
+            for (let b = budget * 0.2; b <= budget * 1.8; b += budget * 0.1) {
+                budgetLevels.push(b);
+                const impr = (b / budget) * impressions;
+                const reach = targetAudience * (1 - Math.exp(-2.5 * impr / impressions));
+                cpmValues.push((b / impr) * 1000);
+                reachValues.push((reach / targetAudience) * 100);
+            }
+
+            const trace1 = {
+                x: budgetLevels,
+                y: cpmValues,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: 'CPM',
+                line: { color: '#667eea', width: 2 },
+                marker: { size: 6 }
+            };
+
+            const trace2 = {
+                x: budgetLevels,
+                y: reachValues,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: 'Reach %',
+                yaxis: 'y2',
+                line: { color: '#764ba2', width: 2 },
+                marker: { size: 6 }
+            };
+
+            const layout = {
+                xaxis: { title: 'Budget ($)', gridcolor: '#e0e0e0' },
+                yaxis: { title: 'CPM ($)', gridcolor: '#e0e0e0' },
+                yaxis2: {
+                    title: 'Reach (%)',
+                    overlaying: 'y',
+                    side: 'right',
+                    gridcolor: '#e0e0e0'
+                },
+                margin: { t: 20, r: 50, b: 40, l: 50 },
+                plot_bgcolor: '#f9f9f9',
+                paper_bgcolor: 'white',
+                showlegend: true,
+                legend: { x: 0.1, y: 1 }
+            };
+
+            Plotly.newPlot('costEfficiency', [trace1, trace2], layout, {responsive: true});
+        }
+
+        function updateAnalysis() {
+            const targetAudience = parseInt(document.getElementById('targetAudience').value);
+            const impressions = parseInt(document.getElementById('impressions').value);
+            const budget = parseFloat(document.getElementById('budget').value);
+            const cpm = parseFloat(document.getElementById('cpm').value);
+            const distribution = document.getElementById('distribution').value;
+
+            const data = calculateReachAndFrequency(targetAudience, impressions, distribution);
+
+            updateMetrics(data, budget, cpm);
+            plotReachCurve(targetAudience, impressions);
+            plotFrequencyDistribution(data.frequencies);
+            plotEffectiveReach(data.frequencies, targetAudience);
+            plotCostEfficiency(budget, targetAudience, impressions);
+        }
+
+        // Initialize dashboard on load
+        window.onload = function() {
+            updateAnalysis();
+        };
+    </script>
+</body>
+</html>
